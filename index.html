@@ -916,21 +916,38 @@ const img = sprites[spriteKey];
     drawFighter(p2, true);
   }
 
-  function loop() {
+  // ---- Bilis ng laro ----
+  // Pareho ang bilis sa lahat ng phone kahit 60Hz, 90Hz o 120Hz ang screen.
+  // Babaan ang GAME_FPS para bumagal, taasan para bumilis (60 = normal).
+  const GAME_FPS = 35;
+  const STEP = 1000 / GAME_FPS;
+  let lastTime = null;
+  let pending = 0;
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (lastTime === null) lastTime = now;
+    pending += Math.min(now - lastTime, 100);
+    lastTime = now;
+
     // naka-pause: walang gagalaw, nananatili ang huling frame
     if (paused) {
-      requestAnimationFrame(loop);
+      pending = 0;
       return;
     }
-    frame++;
-    if (!gameOver) {
-      updatePlayer();
-      updateAI();
-      updateBars();
-      checkRoundEnd();
+    if (pending < STEP) return;
+
+    while (pending >= STEP) {
+      pending -= STEP;
+      frame++;
+      if (!gameOver) {
+        updatePlayer();
+        updateAI();
+        updateBars();
+        checkRoundEnd();
+      }
     }
     draw();
-    requestAnimationFrame(loop);
   }
 
   updateBars();
