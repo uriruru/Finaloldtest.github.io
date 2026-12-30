@@ -55,7 +55,7 @@
   #pauseLabel{
     position:absolute;
     top:26px;
-    left:44px;
+    left:78px;
     color:#ffffff;
     text-shadow:0 1px 3px #000;
     font-size:0.8rem;
@@ -247,6 +247,45 @@
   .reigame-touch.pad-on{ display:flex; }
   .reigame-touch.pad-off{ display:none; }
 
+  /* ---- Fullscreen button ---- */
+  #fsBtn{
+    position:absolute;
+    top:18px;
+    left:44px;
+    z-index:2;
+    width:28px;
+    height:28px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:0;
+    border-radius:50%;
+    border:1px solid rgba(255,255,255,0.35);
+    background:rgba(30,31,34,0.6);
+    color:#ffffff;
+    cursor:pointer;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  /* itsura kapag naka-fullscreen */
+  .reigame-wrap.is-full{
+    position:fixed;
+    inset:0;
+    z-index:9999;
+    width:100%;
+    height:100%;
+    padding:0;
+    align-items:center;
+  }
+  .reigame-wrap.is-full .reigame-frame{
+    width:100vw;
+    width:min(100vw, calc(100vh * 780 / 360));
+    width:min(100vw, calc(100dvh * 780 / 360));
+    max-width:none;
+    border-radius:0;
+  }
+
 </style>
 </head>
 
@@ -264,6 +303,9 @@
     </div>
 
     <button type="button" id="pauseBtn" aria-label="Pause">❚❚</button>
+    <button type="button" id="fsBtn" aria-label="Fullscreen">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/></svg>
+    </button>
     <span id="pauseLabel"></span>
     <button type="button" id="padBtn" aria-label="Show or hide controls">🎮</button>
 
@@ -499,6 +541,41 @@
     Object.keys(keys).forEach((k) => keys[k] = false);
     document.querySelectorAll('.reigame-btn').forEach((btn) => btn.classList.remove('reigame-active'));
   });
+
+  // ---- Fullscreen + landscape ----
+  const fsBtn = document.getElementById('fsBtn');
+  const wrap = document.querySelector('.reigame-wrap');
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+
+  async function enterFull() {
+    wrap.classList.add('is-full');
+    const request = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+    try {
+      if (request) await request.call(wrap);
+      // gumagana ang landscape lock sa Android habang naka-fullscreen
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+    } catch (err) {
+      // kung hindi pinayagan ng browser, mananatiling pinalaki sa page
+    }
+  }
+
+  function leaveFull() {
+    wrap.classList.remove('is-full');
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (err) {}
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (fsElement() && exit) exit.call(document);
+  }
+
+  fsBtn.addEventListener('click', () => {
+    fsBtn.blur();
+    if (wrap.classList.contains('is-full')) leaveFull();
+    else enterFull();
+  });
+
+  // kapag lumabas gamit ang back button ng phone
+  const onFsChange = () => { if (!fsElement()) leaveFull(); };
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
 
   // ---- Pause / play ----
   function setPaused(value) {
