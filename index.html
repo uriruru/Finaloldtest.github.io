@@ -198,6 +198,17 @@
     font-size:.78rem;
     background:rgba(76,58,34,.72);
   }
+  .reigame-dash{
+    width:72px;
+    left:-7px;
+    background:rgba(150,48,91,.88);
+    border:1px solid rgba(255,190,220,.75);
+    color:#fff;
+    font-size:.72rem;
+    font-weight:700;
+    letter-spacing:.2px;
+    box-shadow:0 0 10px rgba(255,105,180,.22);
+  }
 
   .reigame-punch{
     right:0;
@@ -268,6 +279,36 @@
     -webkit-tap-highlight-color:transparent;
   }
 
+  /* ---- Enemy freeze / practice mode button ---- */
+  #enemyFreezeBtn{
+    position:absolute;
+    top:18px;
+    left:78px;
+    z-index:2;
+    width:28px;
+    height:28px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:0;
+    border-radius:50%;
+    border:1px solid rgba(255,255,255,0.35);
+    background:rgba(30,31,34,0.6);
+    color:#fff;
+    font-size:0.85rem;
+    cursor:pointer;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #enemyFreezeBtn.active{
+    background:rgba(39,145,92,0.9);
+    border-color:rgba(180,255,210,0.9);
+    box-shadow:0 0 8px rgba(70,220,130,0.55);
+  }
+  @media (max-width:460px){
+    #enemyFreezeBtn{ left:78px; }
+  }
+
   /* itsura kapag naka-fullscreen */
   .reigame-wrap.is-full{
     position:fixed;
@@ -335,6 +376,7 @@
     <button type="button" id="fsBtn" aria-label="Fullscreen">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/></svg>
     </button>
+    <button type="button" id="enemyFreezeBtn" aria-label="Enemy freeze mode: off" title="Enemy freeze mode">❄</button>
     <span id="pauseLabel"></span>
     <button type="button" id="padBtn" aria-label="Show or hide controls">🎮</button>
 
@@ -360,7 +402,7 @@
         <button type="button" class="reigame-btn reigame-move right" data-key="d">▶</button>
       </div>
       <div class="reigame-cluster actions">
-        <button type="button" class="reigame-btn reigame-dash"       data-key="dash">DASH</button>
+        <button type="button" class="reigame-btn reigame-dash"       data-key="dash">💋 KISS</button>
         <button type="button" class="reigame-btn reigame-punch" data-key="w">👊</button>
         <button type="button" class="reigame-btn reigame-jump"  data-key="s">⬆</button>
       </div>
@@ -565,7 +607,7 @@
     const press = (e) => {
       e.preventDefault();
       if (k === 'dash') {
-        tryStartDash(p1, p1.facing);
+        tryKiss();
       } else {
         if (['a','d'].includes(k) && !keys[k]) checkDoubleTap(k);
         if (k === 's' && !keys[k]) jumpPressed = true;
@@ -642,6 +684,24 @@
     else enterFull();
   });
 
+  // Toggle enemy practice mode.
+  const enemyFreezeBtn = document.getElementById('enemyFreezeBtn');
+  function setEnemyFreezeMode(enabled) {
+    enemyFreezeMode = enabled;
+    enemyFreezeBtn.classList.toggle('active', enabled);
+    enemyFreezeBtn.textContent = enabled ? '❄' : '❄';
+    enemyFreezeBtn.setAttribute('aria-label', enabled ? 'Enemy freeze mode: on' : 'Enemy freeze mode: off');
+    enemyFreezeBtn.title = enabled ? 'Practice mode ON — kalaban ay hindi aatake at hindi masasaktan' : 'Practice mode OFF';
+    p2.punching = 0;
+    p2.knockback = 0;
+    p2.stagger = 0;
+    freezeWalkTimer = 0;
+  }
+  enemyFreezeBtn.addEventListener('click', () => {
+    enemyFreezeBtn.blur();
+    setEnemyFreezeMode(!enemyFreezeMode);
+  });
+
   // kapag lumabas gamit ang back button ng phone
   const onFsChange = () => { if (!fsElement()) leaveFull(); };
   document.addEventListener('fullscreenchange', onFsChange);
@@ -668,6 +728,7 @@
     p1.x = 220; p1.hp = 100; p1.knockback = 0; p1.jumpCount = 0; p1.doubleJumping = false; p1.doubleJumpFrame = 0; p1.doubleJumpTick = 0; p1.landingFrames = 0; p1.cooldown = 0; p1.punching = 0; p1.hitFlash = 0; p1.stagger = 0; p1.jumpOffset = 0; p1.onRoof = false; p1.vy = 0; p1.isJumping = false; p1.dashFrames = 0; p1.dashCooldown = 0;
     p2.x = 560; p2.hp = 100; p2.knockback = 0; p2.jumpCount = 0; p2.doubleJumping = false; p2.doubleJumpFrame = 0; p2.doubleJumpTick = 0; p2.landingFrames = 0; p2.cooldown = 0; p2.punching = 0; p2.hitFlash = 0; p2.stagger = 0; p2.jumpOffset = 0; p2.onRoof = false; p2.vy = 0; p2.isJumping = false; p2.dashFrames = 0; p2.dashCooldown = 0;
     setPaused(false);
+    setEnemyFreezeMode(false);
     gameOver = false;
     msgEl.textContent = '';
     restartBtn.style.display = 'none';
@@ -684,6 +745,8 @@
   }
 
   function tryLandPunch(attacker, defender) {
+    // Sa practice mode, hindi nababawasan ang HP ng kalaban kahit tamaan ng suntok.
+    if (defender === p2 && enemyFreezeMode) return;
     if (attacker.punching !== PUNCH_ACTIVE && !(attacker === p2 && attacker.punching === PUNCH_ACTIVE - 1)) return; // account for CPU timer decrement before hit check
     const dist = distanceBetween();
     const facingRight = attacker.facing === 1 ? attacker.x < defender.x : attacker.x > defender.x;
@@ -766,6 +829,15 @@
 
   // ---- Player control ----
   function updatePlayer() {
+    // Habang kiss animation, naka-lock ang galaw ng player hanggang matapos.
+    if (kissFrames > 0) {
+      p1.walking = false;
+      p1.punching = 0;
+      p1.dashFrames = 0;
+      p1.knockback = 0;
+      kissFrames--;
+      return;
+    }
     if (p1.dashCooldown > 0) p1.dashCooldown--;
 
     if (p1.dashFrames > 0) {
@@ -816,8 +888,62 @@
   // ---- Simple AI opponent ----
   let aiState = 'approach';
   let aiTimer = 0;
+  let enemyFreezeMode = false;
+  let freezeWalkTimer = 0;
+  let freezeWalkDir = 1;
+  let kissFrames = 0;
+
+  // Four-frame couple sprite sheet saved in img/kissattack/kiss_combo.png.
+  const kissComboSprite = new Image();
+  let kissComboSpriteReady = false;
+  kissComboSprite.onload = () => { kissComboSpriteReady = true; };
+  kissComboSprite.src = 'img/kissattack/kiss_combo.png';
+
+  function tryKiss() {
+    if (paused || gameOver || kissFrames > 0) return;
+    const closeEnough = Math.abs(p1.x - p2.x) <= 88;
+    // Dapat nasa parehong platform: ground-to-ground o roof-to-roof.
+    const samePlatform = floorOf(p1) === floorOf(p2);
+    const sameLevel = Math.abs((p1.y + p1.jumpOffset) - (p2.y + p2.jumpOffset)) <= 32;
+    if (!closeEnough || !samePlatform || !sameLevel) return;
+
+    // Panatilihin ang kasalukuyang platform para hindi mag-snap sa ground floor.
+    const kissPlatform = floorOf(p1);
+    p1.jumpOffset = kissPlatform;
+    p2.jumpOffset = kissPlatform;
+    p1.onRoof = kissPlatform === -ROOF_HEIGHT;
+    p2.onRoof = kissPlatform === -ROOF_HEIGHT;
+
+    // Ilapit ang dalawang character para magdikit ang kanilang kiss pose.
+    const midX = (p1.x + p2.x) / 2;
+    const kissGap = 38;
+    p1.x = midX - kissGap / 2;
+    p2.x = midX + kissGap / 2;
+
+    // Harapin ang isa't isa habang nagki-kiss.
+    p1.facing = 1;
+    p2.facing = -1;
+    p1.walking = false;
+    p2.walking = false;
+    p1.punching = 0;
+    p2.punching = 0;
+    p1.dashFrames = 0;
+    p2.dashFrames = 0;
+    kissFrames = 95;
+    tone(660,.12,'sine',.035,180);
+    tone(880,.18,'sine',.025,120);
+  }
 
   function updateAI() {
+    // I-freeze ang enemy habang tumatakbo ang kiss-and-hug animation.
+    if (kissFrames > 0) {
+      p2.walking = false;
+      p2.punching = 0;
+      p2.dashFrames = 0;
+      p2.knockback = 0;
+      p2.stagger = 0;
+      return;
+    }
     if (p2.dashCooldown > 0) p2.dashCooldown--;
 
     if (p2.dashFrames > 0) {
@@ -828,6 +954,33 @@
     }
 
     p2.facing = p2.x < p1.x ? 1 : -1;
+
+    // Practice mode: random na paglalakad lang ang CPU. Hindi lalapit,
+    // hindi aatake, at hindi tatanggap ng damage mula sa player.
+    if (enemyFreezeMode) {
+      p2.punching = 0;
+      p2.cooldown = 0;
+      p2.stagger = 0;
+      p2.knockback = 0;
+      applyJumpPhysics(p2);
+      freezeWalkTimer--;
+      if (freezeWalkTimer <= 0) {
+        freezeWalkDir = Math.random() < 0.5 ? -1 : 1;
+        freezeWalkTimer = 24 + Math.floor(Math.random() * 48);
+      }
+      p2.walking = true;
+      p2.x += freezeWalkDir * MOVE_SPEED * 0.62;
+      if (p2.x <= 55) { p2.x = 55; freezeWalkDir = 1; }
+      if (p2.x >= W - 55) { p2.x = W - 55; freezeWalkDir = -1; }
+      if (p2.walking && !p2.isJumping) {
+        p2.walkTick++;
+        if (p2.walkTick >= WALK_FRAME_SPEED) {
+          p2.walkTick = 0;
+          p2.walkFrame = (p2.walkFrame + 1) % WALK_FRAMES;
+        }
+      }
+      return;
+    }
 
     if (p2.cooldown > 0) p2.cooldown--;
     if (p2.punching > 0) {
@@ -1048,7 +1201,15 @@ const img = sprites[spriteKey];
       const y = -height * footBottom;
       ctx.drawImage(img,index*fw,0,fw,fh,-dw/2,y,dw,height);
     };
-    if(f.punching>0) {
+    if(!isRival && kissFrames > 0) {
+      // Kiss sprite animation: the girl leans forward toward the enemy,
+      // with a gentle two-frame bob so the kiss is visibly animated.
+      const kissProgress = (95 - kissFrames) / 95;
+      const kissBob = Math.sin(kissProgress * Math.PI * 8) * 0.025;
+      const kissLean = 0.16 + kissBob;
+      ctx.rotate(kissLean);
+      drawFrame(playerSprites.idle, Math.floor(frame / 7) % 2, 2, PLAYER_DRAW_HEIGHT * 1.02);
+    } else if(f.punching>0) {
       // Three punch poses: guard, extended punch, recover.
       const elapsed=PUNCH_ACTIVE-f.punching;
       const punchFrame=elapsed<2?0:(elapsed<6?1:2);
@@ -1090,8 +1251,28 @@ const img = sprites[spriteKey];
     ctx.scale(cam.z, cam.z);
     ctx.translate(-cam.x, -GROUND);
     drawRing();
-    drawFighter(p1, false);
-    drawFighter(p2, true);
+    if (kissFrames > 0 && kissComboSpriteReady) {
+      // Ipakita ang combined four-frame sprite: girl kissing/hugging,
+      // habang awkward at napipilitang reaction ang enemy boy.
+      const kissFrameIndex = Math.min(3, Math.floor((95 - kissFrames) / 24));
+      const frameWidth = kissComboSprite.width / 4;
+      const frameHeight = kissComboSprite.height;
+      const kissHeight = SPRITE_DRAW_H; // Match the normal fighting/walking sprite height.
+      const kissWidth = kissHeight * (frameWidth / frameHeight);
+      const centerX = (p1.x + p2.x) / 2;
+      const groundY = Math.max(p1.y + p1.jumpOffset, p2.y + p2.jumpOffset);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        kissComboSprite,
+        kissFrameIndex * frameWidth, 0, frameWidth, frameHeight,
+        centerX - kissWidth / 2, groundY - kissHeight, kissWidth, kissHeight
+      );
+    } else {
+      drawFighter(p1, false);
+      drawFighter(p2, true);
+    }
+
+    // No text or emoji labels are drawn above the characters.
     ctx.restore();
   }
   
@@ -1152,5 +1333,4 @@ const img = sprites[spriteKey];
   requestAnimationFrame(loop);
 })();
 </script>
-
 
